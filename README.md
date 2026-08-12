@@ -57,6 +57,16 @@ git submodule update --init            # apps/ 안 submodule(ETF-Tracker) 받기
 | 스킬 | `team-conventions` | 팀 산출물 규칙 — 출처 라벨링(`[1차]`/`[2차]`/`[추정]`/`unknown`), 언어 정책, 제출 체크리스트 |
 | 앱(submodule) | `apps/etf-tracker` | 국내 ETF 보유 변화 Explorer(Next.js+Postgres+Python). 별도 앱이라 셋업은 [Investorclub-team-2/ETF-Tracker](https://github.com/Investorclub-team-2/ETF-Tracker) 자체 README를 따른다 |
 
+**그냥 둘러보기만 할 거라면(데모 모드)** Postgres·Python 설정 없이 아래로 끝남 — `POSTGRES_URL`이 없으면 샘플 데이터로 뜬다:
+
+```bash
+cd apps/etf-tracker
+npm install
+npm run dev
+```
+
+실제 ETF 데이터 수집(Postgres·pykrx·KRX 계정)은 위 링크의 앱 README를 따로 참고.
+
 ## 스킬 추가하고 싶다면
 
 → **[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)**
