@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Local Claude Code state (never commit — it is per-machine)
+.claude/settings.local.json
+
+# Secrets
+.env
+.env.*
+*.pem

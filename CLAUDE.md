@@ -1,0 +1,43 @@
+# team2-workbench
+
+This repo is a **Claude Code plugin marketplace** for 2조. It ships team skills to every
+member's terminal via `/plugin marketplace add` — there is no install script and nothing
+here should ever write into a user's `~/.claude`.
+
+## Layout
+
+| Path | Purpose |
+| :--- | :--- |
+| `.claude-plugin/marketplace.json` | Marketplace manifest. Lists the plugins this repo serves. |
+| `plugins/team2/.claude-plugin/plugin.json` | Plugin manifest. Bump `version` on every content change. |
+| `plugins/team2/skills/<name>/SKILL.md` | One team skill per directory. Directory name must equal frontmatter `name`. |
+| `team/members.txt` | Team GitHub usernames, one per line. |
+| `scripts/sync-members.sh` | Idempotent collaborator invites driven by `members.txt`. |
+| `docs/` | Onboarding and contribution guides, written for teammates to follow. |
+
+## Rules
+
+- **Skill frontmatter `description` is the trigger.** Write it in Korean and state *when to use
+  the skill*, not what it is. A description that only names the topic will not fire.
+- **Directory name must match `name`** in the frontmatter, or the skill will not load.
+- Bump `version` in `plugin.json` whenever skills change — teammates pull updates by version.
+- Never add machine-specific absolute paths to a skill. Teammates run macOS and Windows.
+  Use an env var with a documented fallback, and degrade gracefully when the path is missing.
+- Keep skills short. They are checklists, not manuals.
+
+## Language
+
+- Code, commit messages, branch names, this file: **English**
+- Skills, `docs/`, README, anything a teammate reads and follows: **Korean**
+- `[1차]` / `[2차]` / `[추정]` / `unknown` are literal tokens. Never translate them.
+
+## Verifying a change
+
+Register the local clone as a marketplace and restart Claude Code:
+
+```
+/plugin marketplace add ./team2-workbench
+```
+
+Confirm the skill loads before opening a PR. Do not rely on the manifest being well-formed —
+a malformed `marketplace.json` fails silently for every teammate at once.

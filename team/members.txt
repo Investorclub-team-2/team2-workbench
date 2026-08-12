@@ -1,0 +1,16 @@
+# 2조 조원 GitHub 아이디 명단
+#
+# 사용법: 아래에 GitHub 유저네임을 한 줄에 하나씩 적고, 레포 루트에서
+#
+#     ./scripts/sync-members.sh
+#
+# 을 실행하면 아직 초대되지 않은 사람에게만 collaborator 초대장이 갑니다.
+# 여러 번 실행해도 안전합니다.
+#
+# 형식:  <github-username>    # 이름 (메모는 자유)
+#
+# 예시:
+#   hong-gildong        # 홍길동
+#   kim-younghee        # 김영희
+
+nuheat0526        # 김태훈 (owner)

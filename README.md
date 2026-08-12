@@ -1,0 +1,52 @@
+# team2-workbench
+
+2조 공용 Claude Code 작업 환경입니다.
+팀 스킬·슬래시 커맨드·서브에이전트를 이 레포 하나로 배포하고, 각자 터미널에서 동일하게 씁니다.
+
+## 조원이라면 여기부터
+
+→ **[docs/ONBOARDING.md](docs/ONBOARDING.md)** (맥·윈도우 공통, 약 5분)
+
+요약하면 Claude Code 안에서 두 줄입니다:
+
+```
+/plugin marketplace add nuheat0526/team2-workbench
+/plugin install team2@team2-workbench
+```
+
+## 이 레포가 하는 일
+
+이 레포는 **Claude Code 플러그인 마켓플레이스**입니다.
+설치 스크립트도, 심볼릭 링크도 없습니다. 맥과 윈도우에서 같은 명령이 그대로 동작하고,
+각자의 개인 `~/.claude` 설정은 전혀 건드리지 않습니다.
+
+## 구조
+
+```
+team2-workbench/
+├─ .claude-plugin/marketplace.json   마켓플레이스 정의
+├─ plugins/team2/                    실제 배포되는 플러그인
+│  ├─ .claude-plugin/plugin.json
+│  └─ skills/<skill-name>/SKILL.md   팀 공용 스킬
+├─ team/members.txt                  조원 GitHub 아이디 명단
+├─ scripts/sync-members.sh           명단대로 collaborator 초대
+└─ docs/                             온보딩·기여 가이드
+```
+
+## 현재 들어있는 것
+
+| 종류 | 이름 | 설명 |
+| :--- | :--- | :--- |
+| 스킬 | `team-conventions` | 팀 산출물 규칙 — 출처 라벨링(`[1차]`/`[2차]`/`[추정]`/`unknown`), 언어 정책, 제출 체크리스트 |
+
+## 스킬 추가하고 싶다면
+
+→ **[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)**
+
+## 최신 버전 받기
+
+Claude Code 안에서:
+
+```
+/plugin marketplace update team2-workbench
+```
