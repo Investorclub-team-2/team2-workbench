@@ -83,6 +83,9 @@ def main():
     ap.add_argument("--eps", type=float, help="EPS 직접 지정 (미지정 시 당기순이익÷주식수)")
     ap.add_argument("--bps", type=float, help="BPS 직접 지정 (PBR 방식에 필요)")
     ap.add_argument("--price", type=float, help="현재가 직접 지정")
+    ap.add_argument("--pick", choices=["low", "mean", "high"],
+                    help="컨센서스 범위 안에서 목표주가를 확정한다 (shinhan-style-report 용)")
+    ap.add_argument("--reason", help="--pick 과 함께: 그 지점을 고른 근거")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -179,6 +182,40 @@ def main():
 
     print(f"- {base_label} {base:,.0f}{cur} 은 **최근 실적 기준**입니다 — 미래 실적이 아닙니다.")
     print("- 이 표는 '이 가격이 맞다'는 주장이 아니라 '이 배수를 믿으면 이 값이 된다'는 산수입니다.")
+
+    if not args.pick:
+        if use_cons:
+            print("\n- 목표주가를 확정하려면: `--pick low|mean|high --reason \"고른 이유\"` "
+                  "— shinhan-style-report 로 넘길 값이 됩니다.")
+        return
+
+    # 2단계: 범위 안에서 확정. 범위 밖은 컨센서스를 근거로 댈 수 없으므로 애초에 고를 수 없게 한다.
+    if not use_cons:
+        sys.exit("--pick 은 컨센서스 범위가 있을 때만 씁니다. "
+                 "이 종목은 커버리지가 없어 배수 방식으로 계산됐습니다.\n"
+                 "  배수 기준으로 목표주가를 정하려면 --per 로 고른 배수와 그 근거를 직접 적으세요.")
+
+    label = {"low": "컨센 하방", "mean": "컨센 평균", "high": "컨센 상방"}[args.pick]
+    row = next(r for r in rows if r["라벨"] == label)
+    lo, hi = rows[0]["적정주가"], rows[2]["적정주가"]
+
+    print(f"\n### 확정 목표주가 `[추정]`\n")
+    print(f"| 항목 | 값 |")
+    print("|---|---|")
+    print(f"| **목표주가** | **{row['적정주가']:,.0f}{cur}** |")
+    print(f"| 선택 지점 | {label} (범위 {lo:,.0f} ~ {hi:,.0f}{cur}) |")
+    print(f"| 함의 {mlabel} | {row['함의배수']:.1f}배 |")
+    print(f"| 현재가 대비 | {'+' if row['괴리율'] >= 0 else ''}{row['괴리율']:.1f}% |")
+    print(f"| 근거 | {args.reason or '⚠️ 미기재 — --reason 으로 반드시 적으세요'} |")
+
+    if not args.reason:
+        print("\n- ⚠️ **근거 없이 고른 목표주가는 근거 없는 숫자입니다.** "
+              "`--reason` 으로 왜 그 지점인지 적으세요.")
+    if args.pick == "mean" and hi / lo >= 2:
+        print(f"- ⚠️ 상방이 하방의 {hi/lo:.1f}배인데 평균을 골랐습니다. "
+              f"**이견이 큰 종목에서 평균은 그 이견을 지웁니다** — 그래도 평균이 맞다고 보는 이유를 적으세요.")
+    print(f"- 이 값은 컨센서스 범위 **안에서** 고른 것입니다 `[2차 기반]`. "
+          f"shinhan-style-report 에 넘길 때 근거를 함께 넘기세요.")
 
 
 if __name__ == "__main__":
