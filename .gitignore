@@ -5,6 +5,11 @@
 Thumbs.db
 desktop.ini
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
 # Editors
 .vscode/
 .idea/
@@ -16,4 +21,7 @@ desktop.ini
 # Secrets
 .env
 .env.*
+# 템플릿은 커밋한다. 위 .env.* 가 이것까지 삼키므로 예외를 둔다.
+# (.gitignore 는 인라인 주석을 지원하지 않는다 — 주석은 반드시 별도 줄에)
+!.env.example
 *.pem

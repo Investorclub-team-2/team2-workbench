@@ -1,7 +1,7 @@
 {
   "name": "team2",
-  "description": "2조 공용 스킬셋 — 팀 산출물 규칙과 출처 라벨링 기준",
-  "version": "0.1.0",
+  "description": "2조 공용 스킬셋 — 밸류체인 지도(valuechain), 단계별 스코어링(valuepick), 팀 산출물 규칙(team-conventions)",
+  "version": "0.2.0",
   "author": {
     "name": "2조",
     "email": "nuheat0526@gmail.com"
