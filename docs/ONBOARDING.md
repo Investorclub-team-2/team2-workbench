@@ -138,6 +138,33 @@ git config core.hooksPath .githooks
 git config core.hooksPath        # .githooks 가 출력되면 정상
 ```
 
+### API 키 (valuepick 스킬을 쓸 때만)
+
+`valuechain`은 키 없이 동작하지만, `valuepick`으로 재무 스코어링을 하려면 **각자 키를 발급**해야 합니다.
+키는 개인별로 발급되고 레포에 공유할 수 없습니다.
+
+```bash
+cp .env.example .env
+```
+
+`.env` 를 열어 발급받은 키를 채웁니다.
+
+| 키 | 필요도 | 발급처 |
+| :--- | :--- | :--- |
+| `DART_API_KEY` | **필수** | https://opendart.fss.or.kr — 가입 → 오픈API → 인증키 신청 |
+| `ECOS_API_KEY` | 선택 | https://ecos.bok.or.kr — 가입 → 오픈API → 인증키 신청 |
+| `FRED_API_KEY` | 선택 | https://fredaccount.stlouisfed.org |
+
+스크립트를 돌리기 전에 환경변수로 읽힙니다:
+
+```bash
+set -a; . ./.env; set +a
+```
+
+밸류에이션에 쓰는 Yahoo Finance는 키가 필요 없고 `pip install yfinance` 만 하면 됩니다.
+
+**`.env` 는 절대 커밋하지 마세요.** `.gitignore` 에 걸려 있지만, `git add -A` 전에 한 번 확인하는 습관을 들이세요.
+
 작업 폴더와 규칙은 `work/README.md`에 있습니다.
 Claude Code를 이 폴더에서 실행하면 레포의 `CLAUDE.md`를 자동으로 읽습니다.
 
