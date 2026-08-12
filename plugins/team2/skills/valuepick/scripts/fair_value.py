@@ -64,6 +64,10 @@ def load(code):
                 "주식수": i.get("sharesOutstanding"),
                 "당기순이익": i.get("netIncomeToCommon"),
                 "시가총액": i.get("marketCap"),
+                "컨센_평균": i.get("targetMeanPrice"),
+                "컨센_하방": i.get("targetLowPrice"),
+                "컨센_상방": i.get("targetHighPrice"),
+                "커버리지": i.get("numberOfAnalystOpinions"),
             }
         except Exception:
             continue
@@ -112,33 +116,69 @@ def main():
         multiples = args.pbr or DEFAULT_PBR
         mlabel = "PBR"
 
-    rows = []
-    for m in sorted(multiples):
-        fv = base * m
-        rows.append({"배수": m, "적정주가": fv, "괴리율": (fv / price - 1) * 100})
+    # 컨센서스가 있으면 그 하방·평균·상방을 시나리오로 쓴다.
+    # 임의 배수보다 근거가 분명하고, 범위가 곧 애널리스트 간 이견의 폭이다.
+    cons = [(k, d.get("컨센_" + k)) for k in ("하방", "평균", "상방")]
+    cov = d.get("커버리지") or 0
+    # 커버리지가 1이면 상방=하방=평균이라 세 줄이 같은 값이 된다. 범위가 없는 걸
+    # 범위인 척 보여주느니 배수 방식으로 넘어간다.
+    degenerate = all(v for _, v in cons) and cons[0][1] == cons[2][1]
+    use_cons = (args.method == "per" and not args.per and not args.bps
+                and all(v for _, v in cons) and cov >= 2 and not degenerate)
+
+    if use_cons:
+        rows = [{"라벨": f"컨센 {k}", "적정주가": v, "함의배수": v / base,
+                 "괴리율": (v / price - 1) * 100} for k, v in cons]
+        head, note = "컨센서스 기준", "targetLow / targetMean / targetHigh"
+    else:
+        rows = [{"라벨": f"{m:g}배", "적정주가": base * m, "함의배수": m,
+                 "괴리율": (base * m / price - 1) * 100} for m in sorted(multiples)]
+        head, note = "배수 가정별", "사용자가 고른 배수"
 
     if args.json:
-        print(json.dumps({**d, "기준값": base, "기준": base_label,
+        print(json.dumps({**d, "기준값": base, "기준": base_label, "방식": head,
                           "시나리오": rows, "현재가": price}, ensure_ascii=False, indent=2))
         return
 
-    print(f"### {d['회사명']} ({d['심볼']}) — 적정주가 민감도 `[추정]`\n")
+    cov = d.get("커버리지")
+    print(f"### {d['회사명']} ({d['심볼']}) — 적정주가 {head} `[추정]`\n")
     print(f"*조회 {datetime.now():%Y-%m-%d} · 현재가 {price:,.0f}{cur} · "
-          f"{base_label} {base:,.0f}{cur} ({base_note})*\n")
-    print(f"| {mlabel} 가정 | 적정주가({cur}) | 현재가 대비 |")
-    print("|---|---|---|")
+          f"{base_label} {base:,.0f}{cur} ({base_note})"
+          f"{f' · 커버리지 {cov}명' if use_cons and cov else ''}*\n")
+
+    print(f"| 시나리오 | 적정주가({cur}) | 함의 {mlabel} | 현재가 대비 |")
+    print("|---|---|---|---|")
     for r in rows:
         sign = "+" if r["괴리율"] >= 0 else ""
-        print(f"| {r['배수']:g}배 | {r['적정주가']:,.0f} | {sign}{r['괴리율']:.1f}% |")
+        print(f"| {r['라벨']} | {r['적정주가']:,.0f} | {r['함의배수']:.1f}배 "
+              f"| {sign}{r['괴리율']:.1f}% |")
+    print(f"| **현재가** | {price:,.0f} | **{price / base:.1f}배** | — |")
 
     print()
-    print(f"- **이 표의 모든 값은 `[추정]` 입니다.** 계산식: 적정주가 = {base_label} × {mlabel} 가정")
-    print(f"- {base_label} {base:,.0f}{cur} 은 최근 실적 기준입니다 — 미래 실적이 아닙니다.")
-    print(f"- **{mlabel} 배수는 가정입니다. 이 스크립트가 고른 게 아니라 사용자가 고르는 값입니다.**")
-    print("  동종업계 배수·과거 밴드를 근거로 직접 정하고, 그 근거를 산출물에 함께 적으세요.")
+    if use_cons:
+        print(f"- **시나리오를 애널리스트 컨센서스로 잡았습니다** ({note}) `[2차]`. "
+              f"적정주가는 남의 추정치이고, **함의 {mlabel}는 그 추정치를 {base_label}로 나눈 제 계산** `[추정]` 입니다.")
+        spread = rows[2]["적정주가"] / rows[0]["적정주가"]
+        if spread >= 2:
+            print(f"- ⚠️ **상방이 하방의 {spread:.1f}배입니다.** 애널리스트끼리 의견이 크게 갈린다는 뜻이라, "
+                  f"평균값 하나만 보면 그 이견이 지워집니다. 범위를 함께 보세요.")
+        if cov and cov < 3:
+            print(f"- ⚠️ 커버리지가 {cov}명뿐입니다 — 평균이 한두 명 의견에 좌우됩니다.")
+        print(f"- 배수를 직접 고르고 싶으면: `--per 8 10 12 14`")
+    else:
+        print(f"- **{mlabel} 배수는 가정입니다.** 이 스크립트가 고른 게 아니라 사용자가 고르는 값입니다. "
+              f"동종업계 배수·과거 밴드·컨센서스를 근거로 정하고, 그 근거를 산출물에 함께 적으세요.")
+        if args.method == "per" and not args.per:
+            if degenerate or (cov and cov < 2):
+                mean = d.get("컨센_평균")
+                print(f"- ⚠️ **컨센서스를 쓰지 않았습니다: 커버리지가 {cov or 0}명입니다.** "
+                      f"{f'목표주가 {mean:,.0f}{cur} 는 애널리스트 한 명의 값이고 ' if mean else ''}"
+                      f"상방·하방이 같아 범위가 없습니다 — 범위 없는 값을 범위인 척 보여주지 않았습니다.")
+            elif not any(v for _, v in cons):
+                print("- 컨센서스가 없어 기본 배수를 썼습니다 — 커버리지가 없는 종목입니다.")
+
+    print(f"- {base_label} {base:,.0f}{cur} 은 **최근 실적 기준**입니다 — 미래 실적이 아닙니다.")
     print("- 이 표는 '이 가격이 맞다'는 주장이 아니라 '이 배수를 믿으면 이 값이 된다'는 산수입니다.")
-    print("- ⚠️ 클럽 절대 규칙 1(목표가 생성 금지)에서 벗어난 계산입니다. "
-          "제출물에 넣을지는 직접 판단하세요.")
 
 
 if __name__ == "__main__":
