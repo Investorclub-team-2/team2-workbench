@@ -29,6 +29,7 @@ team2-workbench/
 │  ├─ .claude-plugin/plugin.json
 │  └─ skills/<skill-name>/SKILL.md
 ├─ work/                             팀 산출물 — research / analysis / deliverables / meetings
+├─ apps/etf-tracker/                 (submodule) ETF-Tracker — Bearjsw/ETF-Tracker fork
 ├─ .githooks/pre-push                main 직접 푸시 차단
 ├─ team/members.txt                  조원 GitHub 아이디 명단
 ├─ scripts/sync-members.sh           명단대로 collaborator 초대
@@ -43,6 +44,7 @@ team2-workbench/
 git clone https://github.com/Investorclub-team-2/team2-workbench.git
 cd team2-workbench
 git config core.hooksPath .githooks   # main 보호 hook 켜기 — 클론할 때 한 번
+git submodule update --init            # apps/ 안 submodule(ETF-Tracker) 받기
 ```
 
 `main`에는 직접 푸시할 수 없습니다. 브랜치를 만들고 PR로 올리세요.
@@ -53,6 +55,7 @@ git config core.hooksPath .githooks   # main 보호 hook 켜기 — 클론할 �
 | 종류 | 이름 | 설명 |
 | :--- | :--- | :--- |
 | 스킬 | `team-conventions` | 팀 산출물 규칙 — 출처 라벨링(`[1차]`/`[2차]`/`[추정]`/`unknown`), 언어 정책, 제출 체크리스트 |
+| 앱(submodule) | `apps/etf-tracker` | 국내 ETF 보유 변화 Explorer(Next.js+Postgres+Python). 별도 앱이라 셋업은 [Investorclub-team-2/ETF-Tracker](https://github.com/Investorclub-team-2/ETF-Tracker) 자체 README를 따른다 |
 
 ## 스킬 추가하고 싶다면
 

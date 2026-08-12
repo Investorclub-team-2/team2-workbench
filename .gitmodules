@@ -1,0 +1,3 @@
+[submodule "apps/etf-tracker"]
+	path = apps/etf-tracker
+	url = https://github.com/Investorclub-team-2/ETF-Tracker.git
