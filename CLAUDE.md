@@ -11,9 +11,30 @@ here should ever write into a user's `~/.claude`.
 | `.claude-plugin/marketplace.json` | Marketplace manifest. Lists the plugins this repo serves. |
 | `plugins/team2/.claude-plugin/plugin.json` | Plugin manifest. Bump `version` on every content change. |
 | `plugins/team2/skills/<name>/SKILL.md` | One team skill per directory. Directory name must equal frontmatter `name`. |
+| `work/` | Team deliverables — `research/`, `analysis/`, `deliverables/`, `meetings/`. See `work/README.md`. |
+| `.githooks/pre-push` | Blocks direct pushes to `main`. Enabled per clone with `git config core.hooksPath .githooks`. |
 | `team/members.txt` | Team GitHub usernames, one per line. |
 | `scripts/sync-members.sh` | Idempotent collaborator invites driven by `members.txt`. |
 | `docs/` | Onboarding and contribution guides, written for teammates to follow. |
+
+## Working in this repo
+
+Four people work here from their own terminals, so `main` moves only through pull requests.
+GitHub's branch protection is unavailable on this plan, so the `pre-push` hook is the guard —
+never suggest bypassing it casually, and never commit directly to `main`.
+
+Start every task from a fresh `main`:
+
+```bash
+git switch main && git pull
+git switch -c <research|analysis|deliv|notes|skill>-<topic>
+```
+
+One file has one owner. Before editing a file someone else created, say so in the PR rather
+than silently rewriting it — that is how this team avoids conflicts, not by locking.
+
+Any number written into `work/` carries a `[1차]` / `[2차]` / `[추정]` / `unknown` label with it.
+An unlabeled number is an incomplete deliverable, not a stylistic choice.
 
 ## Rules
 

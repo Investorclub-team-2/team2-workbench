@@ -117,6 +117,37 @@ team-conventions 스킬 내용 알려줘
 
 ---
 
+## 5단계 — 작업용으로 클론하기
+
+여기까지는 **스킬을 받아 쓰는** 설정이었습니다.
+팀 산출물(조사·분석·발표자료)을 이 레포에 올리려면 클론이 하나 더 필요합니다.
+
+```bash
+cd ~
+git clone https://github.com/Investorclub-team-2/team2-workbench.git
+cd team2-workbench
+git config core.hooksPath .githooks
+```
+
+마지막 줄이 중요합니다. **`main`에 실수로 직접 푸시하는 걸 막아주는 hook을 켜는 설정**이고,
+사람마다 클론할 때 한 번씩 해줘야 합니다. 맥·윈도우 모두 동일합니다.
+
+제대로 걸렸는지 확인:
+
+```bash
+git config core.hooksPath        # .githooks 가 출력되면 정상
+```
+
+작업 폴더와 규칙은 `work/README.md`에 있습니다.
+Claude Code를 이 폴더에서 실행하면 레포의 `CLAUDE.md`를 자동으로 읽습니다.
+
+```bash
+cd ~/team2-workbench
+claude
+```
+
+---
+
 ## 최신 버전 받기
 
 누가 스킬을 추가하거나 고쳤을 때, Claude Code 안에서:

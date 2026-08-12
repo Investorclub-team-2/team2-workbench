@@ -1,0 +1,53 @@
+#!/bin/sh
+#
+# Block direct pushes to main. Team policy: main moves only through pull requests.
+#
+# GitHub's own branch protection is unavailable on a free private repo, so this
+# hook is where the rule lives. It is versioned in the repo, so everyone on the
+# team gets the same guard once they run:
+#
+#     git config core.hooksPath .githooks
+#
+# Emergency override (use it and tell the team):
+#
+#     ALLOW_MAIN_PUSH=1 git push
+
+PROTECTED_BRANCH="main"
+
+if [ "$ALLOW_MAIN_PUSH" = "1" ]; then
+  echo "pre-push: ALLOW_MAIN_PUSH=1 — main 보호를 우회합니다. 팀에 알려주세요."
+  exit 0
+fi
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    "refs/heads/$PROTECTED_BRANCH")
+      current_branch=$(git rev-parse --abbrev-ref HEAD)
+      cat >&2 <<MSG
+
+  ✋ main에 직접 푸시할 수 없습니다.
+
+  4명이 같은 레포에서 작업하므로 main은 PR로만 움직입니다.
+  지금 브랜치: $current_branch
+
+  이렇게 하세요:
+
+      git switch -c <작업이름>        # 예: research-samsung
+      git push -u origin <작업이름>
+      gh pr create --fill
+
+  이미 main에 커밋해버렸다면, 그 커밋들을 새 브랜치로 옮기면 됩니다:
+
+      git switch -c <작업이름>
+      git switch main
+      git reset --hard origin/main
+      git switch <작업이름>
+      git push -u origin <작업이름>
+
+MSG
+      exit 1
+      ;;
+  esac
+done
+
+exit 0

@@ -25,13 +25,28 @@
 ```
 team2-workbench/
 ├─ .claude-plugin/marketplace.json   마켓플레이스 정의
-├─ plugins/team2/                    실제 배포되는 플러그인
+├─ plugins/team2/                    조원에게 배포되는 스킬
 │  ├─ .claude-plugin/plugin.json
-│  └─ skills/<skill-name>/SKILL.md   팀 공용 스킬
+│  └─ skills/<skill-name>/SKILL.md
+├─ work/                             팀 산출물 — research / analysis / deliverables / meetings
+├─ .githooks/pre-push                main 직접 푸시 차단
 ├─ team/members.txt                  조원 GitHub 아이디 명단
 ├─ scripts/sync-members.sh           명단대로 collaborator 초대
 └─ docs/                             온보딩·기여 가이드
 ```
+
+`plugins/`는 **어떻게 일할지**, `work/`는 **무엇을 만들었는지**입니다.
+
+## 산출물 작업
+
+```bash
+git clone https://github.com/Investorclub-team-2/team2-workbench.git
+cd team2-workbench
+git config core.hooksPath .githooks   # main 보호 hook 켜기 — 클론할 때 한 번
+```
+
+`main`에는 직접 푸시할 수 없습니다. 브랜치를 만들고 PR로 올리세요.
+규칙은 **[work/README.md](work/README.md)** 에 있습니다.
 
 ## 현재 들어있는 것
 

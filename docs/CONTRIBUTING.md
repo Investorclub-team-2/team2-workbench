@@ -10,8 +10,11 @@ Claude에게 "이런 상황에서는 이렇게 일해라"를 알려주는 마크
 ```bash
 git clone https://github.com/Investorclub-team-2/team2-workbench.git
 cd team2-workbench
-git switch -c add-<skill-name>
+git config core.hooksPath .githooks    # 클론할 때 한 번 — main 보호 hook
+git switch -c skill-<skill-name>
 ```
+
+`main`에는 직접 푸시할 수 없습니다. 산출물 작업 규칙은 [work/README.md](../work/README.md)를 보세요.
 
 ## 2. 스킬 파일 작성
 
@@ -57,7 +60,7 @@ Claude Code 안에서:
 ```bash
 git add .
 git commit -m "Add market-research skill"
-git push -u origin add-<skill-name>
+git push -u origin skill-<skill-name>
 gh pr create --fill
 ```
 
