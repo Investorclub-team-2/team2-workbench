@@ -1,224 +1,144 @@
 #!/usr/bin/env python3
-"""상장사 전수를 업종코드로 훑어 산업 모집단을 만든다.
+"""상장사 전수를 산업별로 긁는다 — 모집단을 정의하기 위한 스크립트.
 
-"빠짐없이"를 말하려면 모집단이 먼저 정의돼야 한다. 이 스크립트가 그 모집단이다:
-**DART에 등록된 상장사 전체**를 업종코드(KSIC)와 함께 색인해두고, 산업별로 긁어낸다.
-웹 검색으로 주운 목록과 달리 "이 범위 안에서는 빠진 게 없다"고 말할 수 있다.
+"빠짐없이"를 말하려면 모집단이 먼저 있어야 한다. 이 스크립트가 그 모집단이다:
+한국거래소(KIND)가 배포하는 **상장법인 목록 전체**(코스피+코스닥 약 2,800곳)를
+받아 업종·주요제품으로 검색한다.
 
 실행:
-    python3 industry_universe.py --build            # 색인 생성 (처음 한 번, 10~20분)
-    python3 industry_universe.py --codes            # 업종코드 목록 (기업 수 + 예시)
-    python3 industry_universe.py --codes --grep 반도체
-    python3 industry_universe.py --pick 26110,26120 # 그 코드의 상장사 전수
-    python3 industry_universe.py --name 반도체       # 사명에 키워드가 든 곳
+    python3 industry_universe.py --update            # 목록 갱신 (요청 1회)
+    python3 industry_universe.py 반도체               # 업종·주요제품에서 검색
+    python3 industry_universe.py 반도체 --market 코스닥
+    python3 industry_universe.py 반도체 --codes-only  # 종목코드만 (다음 단계로 넘기기용)
+    python3 industry_universe.py --industries 반도체  # 걸린 업종 분포 보기
 
 필요:
-    DART_API_KEY 환경변수. 무료 발급 https://opendart.fss.or.kr
+    pip install pandas lxml      (API 키 불필요)
 
-한계 (읽고 쓰세요):
-- 업종코드는 회사가 **자기 주력으로 신고한 것 하나**다. 반도체 소재사가 '화학'으로,
-  장비사가 '기계'로 잡히는 일이 흔하다. 코드 하나만 쓰면 소부장이 통째로 빠진다.
-- 그래서 `--codes` 로 코드를 먼저 눈으로 고르고, 여러 코드를 함께 지정하는 것을 전제로 만들었다.
-  `--name` 키워드 검색으로 한 번 더 훑으면 누락이 줄어든다.
-- 비상장사는 여기 없다. 세메스·SK실트론처럼 밸류체인에 중요한 비상장사는 별도로 챙겨야 한다.
+왜 DART가 아니라 KRX인가:
+처음엔 DART company.json 으로 기업당 1콜씩 3,981회를 돌렸다. 75%가 실패했고
+결국 키가 차단됐다. KRX 목록은 **요청 1회**로 같은 일을 하고 키도 필요 없다.
+
+왜 '주요제품'까지 보는가:
+업종은 회사가 신고한 주력 하나뿐이라 소부장이 엉뚱한 데로 간다.
+솔브레인은 업종이 「기타 화학제품 제조업」이지만 주요제품이 「반도체 및 디스플레이
+관련 화학재료」다. 업종만 보면 반도체 밸류체인에서 통째로 빠진다.
+그래서 업종과 주요제품을 **함께** 검색한다.
+
+한계:
+- 비상장사는 없다. 세메스·SK실트론처럼 밸류체인에 중요한 곳은 따로 챙겨야 한다.
+- 키워드 검색이므로 사명·제품 설명에 그 말이 없으면 안 걸린다. 여러 키워드로 훑을 것.
 """
-import os
 import sys
-import json
 import argparse
 import urllib.request
-import urllib.parse
-import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dart_fetch import require_key, load_corp_index, die, BASE, CACHE_DIR  # noqa: E402
+try:
+    import pandas as pd
+except ImportError:
+    sys.exit("pandas 가 없습니다.\n\n    pip install pandas lxml\n")
 
-INDEX = CACHE_DIR / "industry_index.json"
-
-# DART는 동시 요청이 몰리면 응답 없이 연결을 끊는다(RemoteDisconnected).
-# 6으로 돌렸다가 75%가 실패했다. 2 + 재시도가 실측으로 안정적인 조합이다.
-WORKERS = 2
-RETRIES = 4
-KEY = lambda: os.environ.get("DART_API_KEY", "").strip()
+KIND = "https://kind.krx.co.kr/corpgeneral/corpList.do?method=download&searchType=13"
+CACHE = Path.home() / ".cache" / "team2-valuepick" / "krx_listed.html"
+COLS = ["회사명", "시장구분", "종목코드", "업종", "주요제품"]
 
 
-def listed(root):
-    """상장사만. 종목코드가 있는 항목이 상장사다."""
-    out = []
-    for e in root.iter("list"):
-        stock = (e.findtext("stock_code") or "").strip()
-        if not stock:
-            continue
-        out.append({
-            "corp_code": (e.findtext("corp_code") or "").strip(),
-            "corp_name": (e.findtext("corp_name") or "").strip(),
-            "stock_code": stock,
-        })
-    return out
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
 
 
-def company(corp_code):
-    """실패를 삼키지 않는다. 재시도해도 안 되면 이유를 남긴다."""
-    q = urllib.parse.urlencode({"crtfc_key": KEY(), "corp_code": corp_code})
-    last = None
-    for attempt in range(RETRIES):
-        try:
-            with urllib.request.urlopen(f"{BASE}/company.json?{q}", timeout=20) as r:
-                d = json.loads(r.read().decode("utf-8"))
-            st = d.get("status")
-            if st == "000":
-                return {"induty_code": (d.get("induty_code") or "").strip(),
-                        "corp_cls": (d.get("corp_cls") or "").strip()}
-            # 013 = 데이터 없음. 폐지된 종목 등 정상적으로 비어 있는 경우다.
-            if st == "013":
-                return {"induty_code": "", "corp_cls": "", "사유": "데이터없음"}
-            last = f"status={st}"
-        except Exception as e:
-            last = type(e).__name__
-        time.sleep(0.6 * (2 ** attempt))    # 0.6 → 1.2 → 2.4 → 4.8초
-    return {"induty_code": "", "corp_cls": "", "사유": last or "실패"}
+def update():
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    req = urllib.request.Request(KIND, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        payload = r.read()
+    if len(payload) < 10000:
+        die(f"목록이 너무 작습니다({len(payload)} bytes). KIND 응답을 확인하세요.")
+    CACHE.write_bytes(payload)
+    df = load()
+    print(f"상장법인 목록 갱신: {len(df):,}곳 → {CACHE}", file=sys.stderr)
 
 
-def build(refresh=False):
-    require_key()
-    rows = listed(load_corp_index(refresh=refresh))
-    print(f"상장사 {len(rows):,}곳의 업종코드를 조회합니다. 10~20분 걸립니다.", file=sys.stderr)
-
-    # 중단됐다 다시 돌려도 이어서 하도록, 이미 받은 건 건너뛴다.
-    have = {}
-    if INDEX.exists():
-        have = {r["corp_code"]: r for r in json.loads(INDEX.read_text())}
-        print(f"  기존 색인 {len(have):,}건 재사용", file=sys.stderr)
-
-    def pending(r):
-        prev = have.get(r["corp_code"])
-        if not prev:
-            return True
-        # 코드를 받았거나, DART가 "데이터없음"이라고 확정한 곳은 다시 묻지 않는다.
-        return not prev.get("induty_code") and prev.get("사유") != "데이터없음"
-
-    todo = [r for r in rows if pending(r)]
-    print(f"  새로 조회할 곳: {len(todo):,}", file=sys.stderr)
-
-    done = 0
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        for row, info in zip(todo, ex.map(lambda r: company(r["corp_code"]), todo)):
-            if info:
-                row.update(info)
-            have[row["corp_code"]] = row
-            done += 1
-            if done % 200 == 0:
-                print(f"  {done:,}/{len(todo):,}", file=sys.stderr)
-                INDEX.write_text(json.dumps(list(have.values()), ensure_ascii=False))
-
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    INDEX.write_text(json.dumps(list(have.values()), ensure_ascii=False))
-    got = sum(1 for r in have.values() if r.get("induty_code"))
-    reasons = {}
-    for r in have.values():
-        if not r.get("induty_code"):
-            reasons[r.get("사유") or "미조회"] = reasons.get(r.get("사유") or "미조회", 0) + 1
-    print(f"\n색인 완료: {len(have):,}곳 중 업종코드 확보 {got:,}곳 → {INDEX}", file=sys.stderr)
-    if reasons:
-        print("업종코드 없음 내역:", file=sys.stderr)
-        for k, v in sorted(reasons.items(), key=lambda kv: -kv[1]):
-            print(f"  {k}: {v:,}", file=sys.stderr)
-        print("  ('데이터없음'은 폐지 종목 등 정상. 그 외가 많으면 --build 를 다시 돌리면 이어서 채웁니다.)",
-              file=sys.stderr)
+def load():
+    if not CACHE.exists():
+        die("목록이 없습니다. 먼저 받으세요:\n\n    python3 industry_universe.py --update\n")
+    df = pd.read_html(CACHE, encoding="cp949")[0]
+    # 종목코드는 앞자리 0이 살아 있어야 한다 (005930).
+    df["종목코드"] = df["종목코드"].astype(str).str.zfill(6)
+    for c in ("업종", "주요제품", "회사명"):
+        df[c] = df[c].fillna("")
+    return df
 
 
-def load_index():
-    if not INDEX.exists():
-        die("색인이 없습니다. 먼저 만드세요:\n\n    python3 industry_universe.py --build\n")
-    return json.loads(INDEX.read_text())
-
-
-def show_codes(grep=None):
-    rows = load_index()
-    buckets = {}
-    for r in rows:
-        c = r.get("induty_code")
-        if not c:
-            continue
-        buckets.setdefault(c, []).append(r["corp_name"])
-
-    items = sorted(buckets.items(), key=lambda kv: -len(kv[1]))
-    if grep:
-        items = [(c, ns) for c, ns in items if any(grep in n for n in ns)]
-        if not items:
-            print(f"'{grep}' 가 사명에 든 기업이 속한 업종코드가 없습니다.")
-            return
-
-    print(f"### 업종코드 목록{f' — 사명에 「{grep}」 포함' if grep else ''}\n")
-    print("| 업종코드 | 상장사 수 | 예시 |")
-    print("|---|---|---|")
-    for code, names in items[:60]:
-        sample = ", ".join(sorted(names, key=lambda n: (grep or "") not in n)[:4])
-        print(f"| `{code}` | {len(names)} | {sample} |")
-    print("\n- 업종코드는 회사가 신고한 **주력 업종 하나**입니다. "
-          "소재사가 화학으로, 장비사가 기계로 잡히니 **여러 코드를 함께 고르세요.**")
-    print("- 고른 뒤: `python3 industry_universe.py --pick 코드1,코드2`")
-
-
-def pick(codes=None, name=None):
-    rows = load_index()
-    sel = []
-    for r in rows:
-        if codes and r.get("induty_code") in codes:
-            sel.append(r)
-        elif name and name in r["corp_name"]:
-            sel.append(r)
-
-    if not sel:
-        die("걸리는 상장사가 없습니다. `--codes` 로 코드를 다시 확인하세요.")
-
-    seen, uniq = set(), []
-    for r in sel:
-        if r["corp_code"] not in seen:
-            seen.add(r["corp_code"])
-            uniq.append(r)
-    uniq.sort(key=lambda r: r["corp_name"])
-
-    cls = {"Y": "유가증권", "K": "코스닥", "N": "코넥스", "E": "기타"}
-    what = f"업종코드 {', '.join(sorted(codes))}" if codes else f"사명에 「{name}」 포함"
-    print(f"### 모집단 — {what} `[1차]`\n")
-    print(f"*DART 상장사 전수 · 조회 {datetime.now():%Y-%m-%d} · **{len(uniq)}곳***\n")
-    print("| 회사명 | 종목코드 | 시장 | 업종코드 |")
-    print("|---|---|---|---|")
-    for r in uniq:
-        print(f"| {r['corp_name']} | {r['stock_code']} | "
-              f"{cls.get(r.get('corp_cls'), '-')} | {r.get('induty_code') or 'unknown'} |")
-
-    print(f"\n- **이 목록은 위 조건 안에서 전수입니다.** 조건 밖은 여전히 빠져 있습니다.")
-    print("- 비상장사(세메스·SK실트론 등)는 DART 상장사 목록에 없어 포함되지 않습니다 — 따로 챙기세요.")
-    print(f"- 종목코드를 밸류에이션에 넘기려면: "
-          f"`python3 yf_fetch.py {' '.join(r['stock_code'] for r in uniq[:8])} ...`")
+def search(df, kw, market=None):
+    hit = df[df["업종"].str.contains(kw, na=False)
+             | df["주요제품"].str.contains(kw, na=False)
+             | df["회사명"].str.contains(kw, na=False)]
+    if market:
+        hit = hit[hit["시장구분"].str.contains(market, na=False)]
+    return hit.sort_values("회사명")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="상장사 업종코드 전수 색인")
-    ap.add_argument("--build", action="store_true", help="색인 생성/갱신")
-    ap.add_argument("--refresh-corp", action="store_true", help="기업코드 원본까지 새로 받기")
-    ap.add_argument("--codes", action="store_true", help="업종코드 목록 보기")
-    ap.add_argument("--grep", metavar="키워드", help="--codes 와 함께: 사명 키워드로 코드 좁히기")
-    ap.add_argument("--pick", metavar="코드,코드", help="그 업종코드의 상장사 전수")
-    ap.add_argument("--name", metavar="키워드", help="사명에 키워드가 든 상장사")
+    ap = argparse.ArgumentParser(description="상장사 전수에서 산업 모집단 뽑기")
+    ap.add_argument("keyword", nargs="?", help="업종·주요제품·사명에서 찾을 키워드")
+    ap.add_argument("--update", action="store_true", help="KRX 목록 새로 받기")
+    ap.add_argument("--market", help="시장 필터 (유가증권 / 코스닥 / 코넥스)")
+    ap.add_argument("--codes-only", action="store_true", help="종목코드만 한 줄로")
+    ap.add_argument("--industries", metavar="키워드", help="걸린 업종 분포만 보기")
     args = ap.parse_args()
 
-    if args.build:
-        return build(refresh=args.refresh_corp)
-    if args.codes:
-        return show_codes(args.grep)
-    if args.pick:
-        return pick(codes={c.strip() for c in args.pick.split(",") if c.strip()})
-    if args.name:
-        return pick(name=args.name)
+    if args.update:
+        return update()
 
-    ap.print_help()
-    print("\n처음이면 `--build` 부터. 그다음 `--codes` 로 코드를 고르고 `--pick` 으로 뽑습니다.")
+    df = load()
+
+    if args.industries:
+        hit = search(df, args.industries)
+        counts = hit["업종"].value_counts()
+        print(f"### 「{args.industries}」 로 걸리는 업종 분포 — {len(hit)}곳\n")
+        print("| 업종 | 기업 수 |")
+        print("|---|---|")
+        for ind, n in counts.items():
+            print(f"| {ind} | {n} |")
+        print("\n- 업종이 여러 갈래로 흩어지는 게 정상입니다. "
+              "소재는 화학, 장비는 기계로 신고돼 있습니다.")
+        return
+
+    if not args.keyword:
+        ap.print_help()
+        print("\n예: python3 industry_universe.py 반도체")
+        return
+
+    hit = search(df, args.keyword, args.market)
+    if hit.empty:
+        die(f"'{args.keyword}' 로 걸리는 상장사가 없습니다. 더 짧은 키워드로 시도해보세요.")
+
+    if args.codes_only:
+        print(" ".join(hit["종목코드"].tolist()))
+        return
+
+    mkt = f" · {args.market}" if args.market else ""
+    print(f"### 모집단 — 「{args.keyword}」{mkt} `[1차]`\n")
+    print(f"*KRX 상장법인 목록 · 조회 {datetime.now():%Y-%m-%d} · "
+          f"전체 {len(df):,}곳 중 **{len(hit)}곳***\n")
+    print("| 회사명 | 종목코드 | 시장 | 업종 | 주요제품 |")
+    print("|---|---|---|---|---|")
+    for _, r in hit.iterrows():
+        prod = r["주요제품"][:44] + ("…" if len(r["주요제품"]) > 44 else "")
+        print(f"| {r['회사명']} | {r['종목코드']} | {r['시장구분']} | {r['업종']} | {prod} |")
+
+    print(f"\n- **KRX 상장법인 {len(df):,}곳 전수에서 업종·주요제품·사명에 "
+          f"「{args.keyword}」 가 든 곳을 모두 뽑았습니다.**")
+    print("- 비상장사(세메스·SK실트론 등)는 이 목록에 없습니다 — 따로 챙기세요.")
+    print("- 키워드에 안 걸리는 기업은 여전히 빠집니다. "
+          "다른 키워드로도 훑어보세요 (예: 반도체 → 웨이퍼, 패키징, 소재).")
+    print(f"- 다음 단계로 넘기려면: "
+          f"`python3 industry_universe.py {args.keyword} --codes-only` "
+          f"→ `python3 yf_fetch.py $(...)`")
 
 
 if __name__ == "__main__":
