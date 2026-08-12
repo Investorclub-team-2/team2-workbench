@@ -8,7 +8,7 @@ Claude에게 "이런 상황에서는 이렇게 일해라"를 알려주는 마크
 ## 1. 브랜치 만들기
 
 ```bash
-git clone https://github.com/nuheat0526/team2-workbench.git
+git clone https://github.com/Investorclub-team-2/team2-workbench.git
 cd team2-workbench
 git switch -c add-<skill-name>
 ```

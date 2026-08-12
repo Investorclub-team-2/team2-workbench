@@ -79,11 +79,11 @@ claude
 이제부터는 **터미널이 아니라 Claude Code 프롬프트 안에서** 입력합니다.
 
 ```
-/plugin marketplace add nuheat0526/team2-workbench
+/plugin marketplace add Investorclub-team-2/team2-workbench
 ```
 
 > 실패하면 전체 URL로 시도하세요:
-> `/plugin marketplace add https://github.com/nuheat0526/team2-workbench.git`
+> `/plugin marketplace add https://github.com/Investorclub-team-2/team2-workbench.git`
 
 ---
 

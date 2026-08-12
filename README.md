@@ -10,7 +10,7 @@
 요약하면 Claude Code 안에서 두 줄입니다:
 
 ```
-/plugin marketplace add nuheat0526/team2-workbench
+/plugin marketplace add Investorclub-team-2/team2-workbench
 /plugin install team2@team2-workbench
 ```
 
