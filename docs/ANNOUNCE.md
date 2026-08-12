@@ -80,14 +80,21 @@ git config core.hooksPath      # .githooks 가 출력되면 정상
 
 ## 팀장 확인용
 
-조원이 제대로 붙었는지는 이걸로 확인됩니다.
+**초대 수락 여부는 invitations 목록으로만 확인됩니다.**
 
 ```bash
-# 초대 수락 현황 — 여기 남아있으면 아직 수락 안 한 것
 gh api repos/Investorclub-team-2/team2-workbench/invitations \
-  -q '.[] | "대기중: \(.invitee.login)"'
+  -q '.[] | "아직 수락 안 함: \(.invitee.login)"'
+```
 
-# 수락 완료된 사람
-gh api repos/Investorclub-team-2/team2-workbench/collaborators \
-  -q '.[] | "참여: \(.login)"'
+여기 이름이 남아 있으면 아직 수락 전이고, 목록이 비면 전원 수락한 것입니다.
+
+`collaborators` 엔드포인트는 쓰지 마세요. **수락하지 않은 사람도 함께 반환하기 때문에**
+전원 참여한 것처럼 보입니다.
+
+아무도 안 남았는지 한 줄로 보려면:
+
+```bash
+gh api repos/Investorclub-team-2/team2-workbench/invitations -q 'length'
+# 0 이면 전원 수락 완료
 ```
