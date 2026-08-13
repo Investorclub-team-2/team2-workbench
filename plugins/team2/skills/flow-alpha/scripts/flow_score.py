@@ -6,6 +6,7 @@
     python3 flow_score.py --top 10 --csv out.csv
     python3 flow_score.py --symbols 005930 000660   # 특정 종목만
     python3 flow_score.py --explain 003350          # 한 종목 계산 과정
+    python3 flow_score.py --rank-json 3             # 상위 3을 JSON으로 (웹이 읽는 형식)
 
 필요:
     수집된 캐시. collect_flow.py 로 순매수와 일봉을 먼저 받아둔다.
@@ -227,6 +228,42 @@ def scan(symbols=None, regimes=None, market=None):
     return apply_liquidity(out, liquidity_floors(out))
 
 
+def rank_key(r):
+    # 매도 국면은 '얼마나 +를 지켰나'(주간강도), 매수 국면은 '얼마나 가속됐나'(서지율).
+    # 매수 국면에서 서지율이 상한에 걸린 종목이 여럿 나오는데(월간강도가 0에 가까우면
+    # 나눗셈이 폭발한다), 그때는 서지율로 못 가린다. 주간강도를 다음 키로 둬서
+    # "월간에 없다가 이번 주에 얼마나 들어왔나"로 갈리게 한다.
+    if r.mode == "sell":
+        return (r.weekly_intensity, r.z_foreign + r.z_inst)
+    return (r.surge_pct, r.weekly_intensity, r.z_foreign + r.z_inst)
+
+
+def rank_basis(r):
+    """순위가 무엇으로 갈렸는지 한 마디. 화면에 그대로 나가는 문구다."""
+    if r.mode == "sell":
+        return "파는 장에서 +를 지킨 강도"
+    return "서지율(상한) → 주간강도" if r.surge_pct >= MAX_SURGE_CAP else "서지율"
+
+
+def flows_block(r):
+    """investor-data-contract 의 flows 블록. --contract 와 --rank-json 이 함께 쓴다.
+
+    두 출력이 같은 숫자를 다른 이름·다른 자리수로 내면 읽는 쪽이 갈린다.
+    필드를 늘릴 일이 있으면 여기 한 곳만 고친다."""
+    ok = r.passed or "유동성" in r.reject_reason   # 유동성 미달이어도 값 자체는 유효
+    return {
+        "intensity_5d": round(r.weekly_intensity, 4) if ok else None,
+        "intensity_20d": round(r.monthly_intensity, 4) if ok else None,
+        "surge_pct": round(r.surge_pct, 1) if (ok and np.isfinite(r.surge_pct)) else None,
+        "surge_capped": bool(ok and r.mode == "buy" and r.surge_pct >= MAX_SURGE_CAP),
+        "z_foreign": round(r.z_foreign, 2) if ok else None,
+        "z_inst": round(r.z_inst, 2) if ok else None,
+        "market_regime": r.mode,
+        "avg_value_traded_20d": int(r.avg_value_traded) if ok else None,
+        "as_of": r.last_date,
+    }
+
+
 def explain(symbol):
     univ = {u["symbol"]: u for u in json.loads((ROOT / "universe.json").read_text())}
     u = univ.get(symbol)
@@ -265,6 +302,8 @@ def main():
     ap.add_argument("--csv", help="전체 결과를 CSV로")
     ap.add_argument("--contract", metavar="종목코드", nargs="+",
                     help="investor-data-contract 의 flows 블록 형식으로 출력")
+    ap.add_argument("--rank-json", type=int, metavar="N",
+                    help="상위 N 을 JSON 으로 출력 (웹·자동화가 읽는 형식)")
     ap.add_argument("--no-regime", action="store_true",
                     help="국면 판정 없이 전부 매수 국면 기준으로")
     ap.add_argument("--market", choices=["KOSPI", "KOSDAQ"], default=DEFAULT_MARKET,
@@ -280,26 +319,50 @@ def main():
         from regime import judge_all
         reg = {m: d["regime"] for m, d in judge_all().items()}
         res = scan(args.contract, reg, None)
-        out = {}
-        for r in res:
-            ok = r.passed or "유동성" in r.reject_reason   # 유동성 미달이어도 값 자체는 유효
-            out[r.symbol] = {
-                "intensity_5d": round(r.weekly_intensity, 4) if ok else None,
-                "intensity_20d": round(r.monthly_intensity, 4) if ok else None,
-                "surge_pct": round(r.surge_pct, 1) if (ok and np.isfinite(r.surge_pct)) else None,
-                "surge_capped": bool(ok and r.mode == "buy" and r.surge_pct >= MAX_SURGE_CAP),
-                "z_foreign": round(r.z_foreign, 2) if ok else None,
-                "z_inst": round(r.z_inst, 2) if ok else None,
-                "market_regime": r.mode,
-                "avg_value_traded_20d": int(r.avg_value_traded) if ok else None,
-                "as_of": r.last_date,
-            }
+        out = {r.symbol: flows_block(r) for r in res}
         missing = [c for c in args.contract if c not in out]
         for c in missing:
             out[c] = None      # 수집 데이터 없음 → 통째로 null
         print(json.dumps({"flows": out}, ensure_ascii=False, indent=2))
         if missing:
             print(f"\n# 수집 데이터 없음 → null: {', '.join(missing)}", file=sys.stderr)
+        return
+
+    if args.rank_json:
+        # 순위까지 매겨서 JSON 으로 낸다. 웹이 읽는 형식이다.
+        #
+        # --contract 는 심볼을 받아 flows 만 낸다. 순위는 아래 마크다운 출력에만 있어서
+        # 읽는 쪽이 마크다운을 파싱하거나 CSV 를 다시 정렬해야 했다. 그러면 rank_key 가
+        # 두 곳으로 갈리고, 언젠가 화면 순위와 스킬 순위가 어긋난다. 정렬은 여기서만 한다.
+        regimes = {}
+        if not args.no_regime:
+            from regime import judge_all
+            regimes = {m: d["regime"] for m, d in judge_all().items()}
+        res = scan(args.symbols, regimes, args.market or None)
+        if not res:
+            sys.exit("계산 가능한 종목이 없습니다. collect_flow.py 로 순매수와 일봉을 먼저 받으세요.")
+
+        ranked = sorted([r for r in res if r.passed], key=rank_key, reverse=True)
+        top = ranked[:args.rank_json]
+        print(json.dumps({
+            "as_of": res[0].last_date,
+            "market": args.market or "ALL",
+            # 국면은 시장별로 다르다. 코스피만 볼 때도 어느 시장의 국면인지 밝혀둔다.
+            "regime": regimes.get(args.market) if args.market else None,
+            "scanned": len(res),
+            "passed": len(ranked),
+            "picks": [{
+                "rank": i,
+                "symbol": r.symbol,
+                "name": r.name,
+                "market": r.market,
+                "rank_basis": rank_basis(r),
+                "headline": r.headline,
+                "flows": flows_block(r),
+            } for i, r in enumerate(top, 1)],
+        }, ensure_ascii=False, indent=2))
+        if len(top) < args.rank_json:
+            print(f"\n# 통과 종목이 {len(ranked)}개뿐입니다 (요청 {args.rank_json}).", file=sys.stderr)
         return
 
     regimes = {}
@@ -332,15 +395,6 @@ def main():
     if not res:
         sys.exit("계산 가능한 종목이 없습니다. collect_flow.py 로 순매수와 일봉을 먼저 받으세요.")
 
-    def rank_key(r):
-        # 매도 국면은 '얼마나 +를 지켰나'(주간강도), 매수 국면은 '얼마나 가속됐나'(서지율).
-        # 매수 국면에서 서지율이 상한에 걸린 종목이 여럿 나오는데(월간강도가 0에 가까우면
-        # 나눗셈이 폭발한다), 그때는 서지율로 못 가린다. 주간강도를 다음 키로 둬서
-        # "월간에 없다가 이번 주에 얼마나 들어왔나"로 갈리게 한다.
-        if r.mode == "sell":
-            return (r.weekly_intensity, r.z_foreign + r.z_inst)
-        return (r.surge_pct, r.weekly_intensity, r.z_foreign + r.z_inst)
-
     ok = sorted([r for r in res if r.passed], key=rank_key, reverse=True)
 
     print(f"### 오늘의 추천 {min(args.top, len(ok))}\n")
@@ -349,9 +403,7 @@ def main():
         print(f"**{rank}순위 · {r.name} ({r.symbol}, {r.market})**\n")
         print(f"- {r.headline} `[추정]`")
         capped = r.mode == "buy" and r.surge_pct >= MAX_SURGE_CAP
-        basis = ("파는 장에서 +를 지킨 강도" if r.mode == "sell"
-                 else ("서지율(상한) → 주간강도" if capped else "서지율"))
-        print(f"- 순위 기준: **{basis}** ({r.market} {'매도' if r.mode=='sell' else '매수'} 국면)")
+        print(f"- 순위 기준: **{rank_basis(r)}** ({r.market} {'매도' if r.mode=='sell' else '매수'} 국면)")
         print(f"- 주간강도 {r.weekly_intensity:+.4f} / 월간강도 {r.monthly_intensity:+.4f}")
         if capped:
             print(f"  - ⚠️ **서지율이 상한({MAX_SURGE_CAP:.0f}%)에 걸렸습니다** — "
