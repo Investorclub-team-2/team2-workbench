@@ -134,9 +134,20 @@ python3 scripts/flow_score.py --top 10           # 10위까지
 python3 scripts/flow_score.py --explain 005930   # 한 종목의 계산 과정을 표로
 python3 scripts/flow_score.py --csv out.csv      # 전종목 결과
 python3 scripts/flow_score.py --contract 005930  # 4인 에이전트가 읽는 형식으로
+python3 scripts/flow_score.py --rank-json 3      # 상위 3을 순위까지 JSON으로
 ```
 
 `--explain`은 **25일치 원자료와 계산 과정을 그대로 보여준다.** 숫자를 직접 확인하고 싶을 때 쓴다.
+
+`--contract`와 `--rank-json`은 쓰임이 다르다. 헷갈리면 산출물이 비뚤어진다.
+
+| | 입력 | 출력 | 쓰는 곳 |
+| :--- | :--- | :--- | :--- |
+| `--contract 종목코드…` | 아는 종목 | `{"flows": {…}}` — 순위 없음 | 4인 에이전트 |
+| `--rank-json N` | 없음 (유니버스 전체) | 순위 + 종목명 + `flows` | 웹·자동화 |
+
+두 출력의 `flows` 블록은 같은 함수(`flows_block`)가 만든다. 필드를 늘릴 일이 있으면
+그 함수 한 곳만 고친다 — 두 곳에 따로 쓰면 읽는 쪽이 갈린다.
 
 ---
 
