@@ -19,6 +19,7 @@
 """
 import os
 import sys
+import gzip
 import json
 import time
 import argparse
@@ -119,7 +120,15 @@ def api_get(path, params=None, _retry=0):
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read().decode()), dict(r.headers)
     except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", "replace")[:300]
+        # 에러 본문이 gzip으로 오는 경우가 있다. 풀지 않으면 400의 원인을 못 읽어
+        # 파라미터 하나 빠진 것을 찾는 데 한참 걸린다.
+        raw = e.read()
+        if e.headers.get("Content-Encoding") == "gzip":
+            try:
+                raw = gzip.decompress(raw)
+            except OSError:
+                pass
+        body = raw.decode("utf-8", "replace")[:300]
         if e.code == 401 and _retry == 0:
             get_token(force=True)
             return api_get(path, params, _retry + 1)

@@ -169,10 +169,12 @@ def fetch_candles(symbol, since):
     return [x for x in rows if x["date"] >= since]
 
 
-def collect(kind, since, limit=None):
+def collect(kind, since, limit=None, market=None):
     outdir = FLOW if kind == "flow" else CNDL
     outdir.mkdir(parents=True, exist_ok=True)
     univ = load_universe()
+    if market:
+        univ = [u for u in univ if u["market"] == market]
     if limit:
         univ = univ[:limit]
 
@@ -210,6 +212,8 @@ def main():
     ap.add_argument("--candles", action="store_true", help="일봉 수집 (기본은 순매수)")
     ap.add_argument("--since", help="수집 시작일 YYYY-MM-DD")
     ap.add_argument("--limit", type=int, help="앞 N종목만 (예행용)")
+    ap.add_argument("--market", choices=["KOSPI", "KOSDAQ"],
+                    help="한 시장만 수집 (미지정 시 전체)")
     args = ap.parse_args()
 
     if args.universe:
@@ -219,7 +223,7 @@ def main():
         print("\n먼저: --universe 로 유니버스를 만들고, --since 로 수집하세요.", file=sys.stderr)
         return
     date.fromisoformat(args.since)          # 형식 검증
-    collect("candles" if args.candles else "flow", args.since, args.limit)
+    collect("candles" if args.candles else "flow", args.since, args.limit, args.market)
 
 
 if __name__ == "__main__":

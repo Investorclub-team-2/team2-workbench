@@ -80,7 +80,16 @@
 
       "flows": {
         "foreign_net_5d": 128000000000,
-        "inst_net_5d": -34000000000
+        "inst_net_5d": -34000000000,
+
+        "intensity_5d": 0.0604,
+        "intensity_20d": 0.0112,
+        "surge_pct": 438.0,
+        "surge_capped": false,
+        "z_foreign": 0.69,
+        "z_inst": -1.15,
+        "market_regime": "buy",
+        "avg_value_traded_20d": 8700000000
       },
 
       "etf": {
@@ -119,3 +128,23 @@
 
 ---
 
+## flows — 수급 필드
+
+`flow-alpha` 스킬이 채웁니다. **기존 `foreign_net_5d`·`inst_net_5d` 는 그대로 두고 아래를 더했습니다.**
+
+| 필드 | 뜻 | 라벨 |
+|---|---|---|
+| `intensity_5d` | (외국인+기관 순매수량) ÷ 거래량, 최근 5거래일 평균 | `[추정]` |
+| `intensity_20d` | 같은 값의 직전 20거래일(6~25일 전) 평균 | `[추정]` |
+| `surge_pct` | (`intensity_5d` ÷ `intensity_20d` − 1) × 100 | `[추정]` |
+| `surge_capped` | 서지율이 상한(1000%)에 걸렸는지 | — |
+| `z_foreign` / `z_inst` | 25일 롤링 z-score | `[추정]` |
+| `market_regime` | 종목이 속한 시장의 국면 — `"buy"` 또는 `"sell"` | `[추정]` |
+| `avg_value_traded_20d` | 20일 평균 거래대금(원). 유동성 판단용 | `[추정]` |
+
+**읽을 때 지킬 것**
+
+- **`surge_capped` 가 `true` 면 `surge_pct` 를 "몇 % 급증"으로 옮기지 마세요.** 월간강도가 0에 가까워 나눗셈이 폭발한 경우이고, 뜻은 **"직전 한 달엔 거의 없었다"** 입니다.
+- **`market_regime` 이 `"sell"` 이면 `surge_pct` 가 순위 기준이 아닙니다.** 파는 장에서는 `intensity_5d` 가 +인지가 신호입니다.
+- **수급은 오른다는 뜻이 아닙니다.** 최근 자금이 평소보다 몰렸다는 사실까지만 말합니다.
+- 이 블록이 통째로 `null` 이면 계약 3항대로 **"수급 데이터 없음(unknown). 밸류에이션만 보고 판단함"** 으로 처리하고 지어내지 않습니다.
