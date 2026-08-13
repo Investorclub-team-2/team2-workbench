@@ -32,6 +32,7 @@ team2-workbench/
 │  └─ assets/                        에이전트가 쓰는 이미지·CSS
 ├─ work/                             팀 산출물 — research / analysis / deliverables / meetings
 ├─ apps/ae-match/                    (submodule) AE 매치 — 투자성향 테스트와 5인 AE 리포트
+├─ apps/etf-tracker/                 (submodule) ETF-Tracker — 국내 ETF 보유 변화 Explorer
 ├─ .githooks/pre-push                main 직접 푸시 차단
 ├─ team/members.txt                  조원 GitHub 아이디 명단
 ├─ scripts/sync-members.sh           명단대로 collaborator 초대
@@ -78,6 +79,7 @@ git submodule update --init --recursive   # apps/ 안 서비스 받기
 | 이름 | 무엇 | 주소 |
 | :--- | :--- | :--- |
 | `apps/ae-match` | 투자성향 테스트 → 관심 종목 → AE 5명이 각자 다르게 보는 리포트 | https://ae-match.vercel.app |
+| `apps/etf-tracker` | 국내 ETF 보유 종목 변화 Explorer | — |
 
 서브모듈이라 이 레포에는 커밋 포인터만 들어 있습니다. 안에서 작업하려면 그 폴더에서 따로 커밋하고,
 바깥에서 포인터를 갱신해 PR로 올립니다.
