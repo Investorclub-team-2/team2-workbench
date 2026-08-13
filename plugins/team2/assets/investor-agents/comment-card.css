@@ -1,0 +1,148 @@
+/* 4인 투자 에이전트 — 리포트 본문에 끼워 넣는 카톡풍 코멘트 카드
+   avatars.css 와 함께 쓴다. 둘 다 인라인으로 넣으면 파일 하나로 완결된다.
+
+   마크업:
+   <div class="ae-comment ae-comment--seongwon">
+     <div class="ae-avatar ae-avatar--seongwon"></div>
+     <div class="ae-body">
+       <div class="ae-name">🦊 성원 AI <span class="ae-tag">적극투자형 71.6</span></div>
+       <div class="ae-bubble">
+         <p><strong>이 가격엔 안 살 것 같아요.</strong></p>
+         <p>지금 PER이 11.8배예요. …</p>
+       </div>
+     </div>
+   </div>
+*/
+
+:root {
+  --ae-bubble-bg: #ffffff;
+  --ae-bubble-fg: #1c1c1e;
+  --ae-bubble-border: rgba(0, 0, 0, 0.08);
+  --ae-name-fg: #6b6b70;
+  --ae-tag-bg: rgba(0, 0, 0, 0.05);
+  --ae-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+  --ae-tint: 0.07;
+
+  --ae-seongwon: #d97d1f;
+  --ae-taehoon: #1f8f72;
+  --ae-jihoon: #cc3f4c;
+  --ae-minseo: #6b4fe0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ae-bubble-bg: #1f1f22;
+    --ae-bubble-fg: #ececee;
+    --ae-bubble-border: rgba(255, 255, 255, 0.1);
+    --ae-name-fg: #9a9aa0;
+    --ae-tag-bg: rgba(255, 255, 255, 0.08);
+    --ae-shadow: none;
+    --ae-tint: 0.16;
+
+    --ae-seongwon: #f0a555;
+    --ae-taehoon: #46c3a2;
+    --ae-jihoon: #ef7079;
+    --ae-minseo: #a48cff;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ae-bubble-bg: #1f1f22;
+  --ae-bubble-fg: #ececee;
+  --ae-bubble-border: rgba(255, 255, 255, 0.1);
+  --ae-name-fg: #9a9aa0;
+  --ae-tag-bg: rgba(255, 255, 255, 0.08);
+  --ae-shadow: none;
+  --ae-tint: 0.16;
+
+  --ae-seongwon: #f0a555;
+  --ae-taehoon: #46c3a2;
+  --ae-jihoon: #ef7079;
+  --ae-minseo: #a48cff;
+}
+
+.ae-comment {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 22px 0;
+  font-size: 15px;
+  line-height: 1.62;
+  --ae-accent: var(--ae-name-fg);
+}
+
+.ae-comment--seongwon { --ae-accent: var(--ae-seongwon); }
+.ae-comment--taehoon  { --ae-accent: var(--ae-taehoon); }
+.ae-comment--jihoon   { --ae-accent: var(--ae-jihoon); }
+.ae-comment--minseo   { --ae-accent: var(--ae-minseo); }
+
+.ae-comment .ae-avatar {
+  box-shadow: 0 0 0 2px var(--ae-accent);
+}
+
+.ae-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 640px;
+}
+
+.ae-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ae-accent);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ae-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ae-name-fg);
+  background: var(--ae-tag-bg);
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+.ae-bubble {
+  position: relative;
+  background: var(--ae-bubble-bg);
+  color: var(--ae-bubble-fg);
+  border: 1px solid var(--ae-bubble-border);
+  border-left: 3px solid var(--ae-accent);
+  border-radius: 4px 14px 14px 14px;
+  padding: 12px 16px;
+  box-shadow: var(--ae-shadow);
+}
+
+/* 강조 지점에만 옅은 색 배경 — 결론 문장용 */
+.ae-bubble strong {
+  color: var(--ae-accent);
+}
+
+.ae-bubble p {
+  margin: 0 0 8px;
+}
+
+.ae-bubble p:last-child {
+  margin-bottom: 0;
+}
+
+/* 숫자 근거 한 줄 — 출처 라벨 붙는 자리 */
+.ae-src {
+  display: block;
+  font-size: 12px;
+  color: var(--ae-name-fg);
+  margin-top: 6px;
+}
+
+/* 좁은 화면에서는 아바타를 줄이고 여백을 좁힌다 */
+@media (max-width: 560px) {
+  .ae-comment { gap: 8px; font-size: 14px; }
+  .ae-comment .ae-avatar { width: 36px; height: 36px; }
+  .ae-bubble { padding: 10px 13px; }
+}
