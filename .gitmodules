@@ -1,9 +1,6 @@
-<<<<<<< HEAD
 [submodule "apps/ae-match"]
 	path = apps/ae-match
 	url = https://github.com/Investorclub-team-2/ae-match.git
-=======
 [submodule "apps/etf-tracker"]
 	path = apps/etf-tracker
 	url = https://github.com/Investorclub-team-2/ETF-Tracker.git
->>>>>>> pr7
