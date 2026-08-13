@@ -11,6 +11,8 @@ here should ever write into a user's `~/.claude`.
 | `.claude-plugin/marketplace.json` | Marketplace manifest. Lists the plugins this repo serves. |
 | `plugins/team2/.claude-plugin/plugin.json` | Plugin manifest. Bump `version` on every content change. |
 | `plugins/team2/skills/<name>/SKILL.md` | One team skill per directory. Directory name must equal frontmatter `name`. |
+| `plugins/team2/agents/<name>.md` | One subagent per file. Filename stem must equal frontmatter `name`. |
+| `plugins/team2/assets/<topic>/` | Images, CSS, and other files a skill or agent references. Paths are documented relative to the plugin root — never absolute. |
 | `work/` | Team deliverables — `research/`, `analysis/`, `deliverables/`, `meetings/`. See `work/README.md`. |
 | `.githooks/pre-push` | Blocks direct pushes to `main`. Enabled per clone with `git config core.hooksPath .githooks`. |
 | `team/members.txt` | Team GitHub usernames, one per line. |
@@ -44,7 +46,12 @@ An unlabeled number is an incomplete deliverable, not a stylistic choice.
 - Bump `version` in `plugin.json` whenever skills change — teammates pull updates by version.
 - Never add machine-specific absolute paths to a skill. Teammates run macOS and Windows.
   Use an env var with a documented fallback, and degrade gracefully when the path is missing.
-- Keep skills short. They are checklists, not manuals.
+- Keep skills short. They are checklists, not manuals. Agents may be longer — they carry a
+  persona, so the detail is the point.
+- Asset filenames stay ASCII. Korean filenames normalize differently on macOS and Windows and
+  break for half the team.
+- The four `investor-*` agents embed real account figures from teammates. Keep this repo private
+  and do not copy those tables into anything public.
 
 ## Language
 
