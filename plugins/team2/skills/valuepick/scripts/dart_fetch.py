@@ -16,7 +16,7 @@
 경계 (클럽 절대 규칙):
 - 여기서 계산하는 것은 공시된 값에서 바로 나오는 비율뿐이다 — 영업이익률, ROE, 부채비율.
   전망·추정은 만들지 않는다. 없는 해는 빈칸으로 두고 지어내지 않는다(절대 규칙 2).
-- 목표주가·투자의견은 이 스크립트의 관심사가 아니다(절대 규칙 1).
+- 목표주가는 fair_value.py 가 다룬다. 여기서는 공시 재무만 낸다.
 """
 import os
 import sys
@@ -26,6 +26,7 @@ import zipfile
 import argparse
 import urllib.request
 import urllib.parse
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
@@ -37,6 +38,9 @@ BASE = "https://opendart.fss.or.kr/api"
 
 # 사업보고서. 분기·반기는 연간 비교에 섞으면 안 되므로 여기서는 쓰지 않는다.
 REPRT_ANNUAL = "11011"
+
+# 일시적 연결 끊김에 대한 재시도 횟수 (지수 백오프)
+RETRIES = 4
 
 # 이 값을 넘는 CAGR은 대개 성장이 아니라 바닥에서의 회복이다. 경고만 하고 값은 그대로 둔다.
 BASE_EFFECT_THRESHOLD = 60.0
@@ -76,15 +80,27 @@ def require_key():
 
 
 def get_json(path, **params):
+    """DART는 요청이 몰리면 응답 없이 연결을 끊는다. 재시도하고, 끝내 실패하면
+    traceback 대신 무엇이 잘못됐는지 말한다."""
     params["crtfc_key"] = KEY
     url = f"{BASE}/{path}?{urllib.parse.urlencode(params)}"
-    with urllib.request.urlopen(url, timeout=30) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    status = data.get("status")
-    # 013 = 조회된 데이터가 없음. 그 해 보고서가 아직 없는 정상 상황이라 예외로 두지 않는다.
-    if status not in ("000", "013"):
-        die(f"DART 응답 오류 {status}: {data.get('message', '(메시지 없음)')}\n요청: {path}")
-    return data
+    last = None
+    for attempt in range(RETRIES):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            status = data.get("status")
+            # 013 = 조회된 데이터 없음. 그 해 보고서가 아직 없는 정상 상황이다.
+            if status not in ("000", "013"):
+                die(f"DART 응답 오류 {status}: {data.get('message', '(메시지 없음)')}\n요청: {path}")
+            return data
+        except urllib.error.HTTPError as e:
+            die(f"DART HTTP {e.code} — 요청: {path}\n인증키를 확인하세요.")
+        except Exception as e:
+            last = type(e).__name__
+            time.sleep(0.6 * (2 ** attempt))
+    die(f"DART 연결 실패({last}) — 요청: {path}\n"
+        f"  {RETRIES}회 재시도했습니다. 다른 조회가 동시에 돌고 있으면 끝난 뒤 다시 시도하세요.")
 
 
 def load_corp_index(refresh=False):

@@ -17,8 +17,9 @@
   발행기관 원본이 아니라 [2차] 다. 원본에 가까운 값이 필요하면 거래소·공시로 확인할 것.
 - 조회 실패는 unknown 으로 남긴다. 지어내지 않는다(절대 규칙 2).
 
-경계:
-- 목표주가·투자의견·기대수익률은 가져오지 않는다(절대 규칙 1). analyst 필드는 의도적으로 뺐다.
+애널리스트 컨센서스:
+- `--analyst` 로 목표주가 컨센서스·커버리지 수·투자의견을 함께 가져온다.
+- 이건 남의 추정치다. [2차] 라벨과 출처를 달고, 내가 계산한 값과 같은 표에 섞지 않는다.
 """
 import sys
 import json
@@ -65,7 +66,10 @@ def fetch(code):
         try:
             t = yf.Ticker(sym)
             info = t.info or {}
-            if not info.get("symbol") and not info.get("currentPrice"):
+            # Yahoo는 없는 심볼에도 껍데기 응답(symbol만 채워진)을 준다. 코스닥 종목을
+            # .KS 로 물으면 정확히 이 상태가 되므로, symbol 유무로 판정하면 안 된다.
+            # 값이 실제로 들어있는지로 본다.
+            if not (info.get("currentPrice") or info.get("marketCap")):
                 continue
 
             hist = t.history(period="1y")
@@ -101,6 +105,12 @@ def fetch(code):
                 "EV/EBITDA": num(info.get("enterpriseToEbitda")),
                 "12개월수익률": ret_1y,
                 "조회일": datetime.now().strftime("%Y-%m-%d"),
+                # 애널리스트 컨센서스 — 남의 추정치다. 위 조회값과 성격이 다르므로 따로 담는다.
+                "목표주가": num(info.get("targetMeanPrice")),
+                "목표주가_최저": num(info.get("targetLowPrice")),
+                "목표주가_최고": num(info.get("targetHighPrice")),
+                "커버리지": info.get("numberOfAnalystOpinions"),
+                "투자의견": info.get("recommendationKey"),
             }
         except Exception as e:  # 비공식 API — 구조 변경·rate limit 모두 여기로 온다
             last_err = e
@@ -113,6 +123,7 @@ def main():
     ap = argparse.ArgumentParser(description="Yahoo Finance 밸류에이션 조회")
     ap.add_argument("codes", nargs="+", help="종목코드 6자리 또는 티커")
     ap.add_argument("--json", action="store_true", help="마크다운 대신 JSON")
+    ap.add_argument("--analyst", action="store_true", help="애널리스트 컨센서스도 표시")
     args = ap.parse_args()
 
     rows = [fetch(c) for c in args.codes]
@@ -148,6 +159,25 @@ def main():
     if failed:
         print(f"- ⚠️ 조회 실패: {', '.join(failed)} — `unknown` 으로 두었습니다. "
               f"심볼을 직접 지정하거나(예: `005930.KS`) 거래소에서 확인하세요.")
+
+    if not args.analyst:
+        return
+
+    ok = [r for r in rows if "오류" not in r]
+    print("\n### 애널리스트 컨센서스 `[2차]`\n")
+    print(f"*Yahoo Finance 집계 · 조회 {datetime.now():%Y-%m-%d} · [출처]({SRC})*\n")
+    print("| 기업 | 현재가 | 목표주가(평균) | 범위 | 커버리지 | 투자의견 |")
+    print("|---|---|---|---|---|---|")
+    for r in ok:
+        lo, hi = r.get("목표주가_최저"), r.get("목표주가_최고")
+        rng = f"{fmt(lo)} ~ {fmt(hi)}" if (lo and hi) else "unknown"
+        cov = r.get("커버리지")
+        print(f"| {r['회사명']} | {fmt(r['현재가'])} | {fmt(r['목표주가'])} | {rng} "
+              f"| {cov if cov else 'unknown'} | {r.get('투자의견') or 'unknown'} |")
+
+    print("\n- **이 표는 애널리스트가 만든 추정치입니다 `[2차]`.** 위 밸류에이션 표의 조회값과 성격이 다릅니다.")
+    print("- 커버리지가 적을수록(3 미만) 평균값이 한두 명 의견에 좌우됩니다 — 숫자보다 범위를 보세요.")
+    print("- 내가 계산한 적정주가와 비교하려면 `fair_value.py` 를 함께 돌리고, **두 값을 같은 칸에 넣지 마세요.**")
 
 
 if __name__ == "__main__":
