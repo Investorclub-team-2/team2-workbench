@@ -31,6 +31,7 @@ team2-workbench/
 │  ├─ agents/<agent-name>.md         서브에이전트
 │  └─ assets/                        에이전트가 쓰는 이미지·CSS
 ├─ work/                             팀 산출물 — research / analysis / deliverables / meetings
+├─ apps/ae-match/                    (submodule) AE 매치 — 투자성향 테스트와 5인 AE 리포트
 ├─ .githooks/pre-push                main 직접 푸시 차단
 ├─ team/members.txt                  조원 GitHub 아이디 명단
 ├─ scripts/sync-members.sh           명단대로 collaborator 초대
@@ -45,6 +46,7 @@ team2-workbench/
 git clone https://github.com/Investorclub-team-2/team2-workbench.git
 cd team2-workbench
 git config core.hooksPath .githooks   # main 보호 hook 켜기 — 클론할 때 한 번
+git submodule update --init --recursive   # apps/ 안 서비스 받기
 ```
 
 `main`에는 직접 푸시할 수 없습니다. 브랜치를 만들고 PR로 올리세요.
@@ -70,6 +72,20 @@ git config core.hooksPath .githooks   # main 보호 hook 켜기 — 클론할 �
 리포트에 쓰려면 `investor-agents` 스킬을 부르세요. 네 명을 병렬로 띄워 본문 중간에 코멘트를 달고,
 말미에 각자 최종 투자의견·목표가·추천 종목을 냅니다.
 카드 미리보기: `plugins/team2/assets/investor-agents/demo.html`
+
+## apps — 팀이 만든 서비스
+
+| 이름 | 무엇 | 주소 |
+| :--- | :--- | :--- |
+| `apps/ae-match` | 투자성향 테스트 → 관심 종목 → AE 5명이 각자 다르게 보는 리포트 | https://ae-match.vercel.app |
+
+서브모듈이라 이 레포에는 커밋 포인터만 들어 있습니다. 안에서 작업하려면 그 폴더에서 따로 커밋하고,
+바깥에서 포인터를 갱신해 PR로 올립니다.
+
+```bash
+cd apps/ae-match && git pull && cd ../..
+git add apps/ae-match && git commit -m "apps: bump ae-match"
+```
 
 ## 스킬 추가하고 싶다면
 
